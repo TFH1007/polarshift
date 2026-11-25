@@ -282,4 +282,4 @@ polarshift analyze data/scored.parquet --out-dir results
 
 ## A note on tools
 
-I used AI coding assistants to help build and refactor parts of the codebase. The research question, the scope decisions, the codebook, and all 150 hand labels are my own.
+I used AI coding assistants to help build and refactor parts of the codebase. The research question, code skeleton, the scope decisions, the codebook, and all 150 hand labels are my own.
