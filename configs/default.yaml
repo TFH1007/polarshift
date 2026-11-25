@@ -1,0 +1,46 @@
+# PolarShift pilot configuration. Paths are relative to the repo root.
+
+communities: [politics, conservative, politicaldiscussion]
+
+# 8 windows: spring (comparison) and election season of each presidential election year.
+# start is inclusive, end is exclusive.
+
+windows:
+  - {year: 2012, season: spring,   start: "2012-04-14", end: "2012-04-21"}
+  - {year: 2012, season: election, start: "2012-11-03", end: "2012-11-10"}
+  - {year: 2016, season: spring,   start: "2016-04-14", end: "2016-04-21"}
+  - {year: 2016, season: election, start: "2016-11-05", end: "2016-11-12"}
+  - {year: 2020, season: spring,   start: "2020-04-14", end: "2020-04-21"}
+  - {year: 2020, season: election, start: "2020-10-31", end: "2020-11-07"}
+  - {year: 2024, season: spring,   start: "2024-04-14", end: "2024-04-21"}
+  - {year: 2024, season: election, start: "2024-11-02", end: "2024-11-09"}
+
+ingest:
+  per_cell: 600         # replies kept per community x window (500 x 24 cells = 12,000)
+  min_words: 5
+
+gold:
+  n: 300                # replies to label by hand; split 150 retrieval pool / 150 test
+
+annotate:
+  per_cell: 100         # replies sent to the LLM per cell (100 x 24 = 2,400)
+  workers: 1            # 1 for local Ollama; raise for a hosted API
+  rag_k: 4              # worked examples retrieved per reply in RAG mode
+  backend:
+   
+    base_url: "${POLARSHIFT_LLM_URL}"
+    model: "${POLARSHIFT_LLM_MODEL}"
+    api_key_env: POLARSHIFT_LLM_KEY
+    json_mode: true
+
+embed:
+  kind: sentence-transformers   # or "hashing" for an offline smoke test (not for results)
+  model: BAAI/bge-small-en-v1.5
+
+# Markers shown on charts. Context only: no event is assumed to cause anything.
+events:
+  - {date: "2012-11-06", name: "2012 election"}
+  - {date: "2015-05-14", name: "Reddit anti-harassment policy"}
+  - {date: "2016-11-08", name: "2016 election"}
+  - {date: "2020-11-03", name: "2020 election"}
+  - {date: "2024-11-05", name: "2024 election"}
