@@ -9,6 +9,8 @@ from polarshift.analysis import (
     diff_ci,
     disagreement,
     election_vs_spring,
+    length_adjusted_share,
+    median_length,
     overview,
     run_all,
     wilson_ci,
@@ -165,3 +167,35 @@ def test_run_all_tables(planted):
         "election_vs_spring",
         "change_since_2012",
     }
+
+
+# ---- reply length --------------------------------------------------------------------------
+def _words(n: int) -> str:
+    return " ".join(["w"] * n)
+
+
+def test_length_adjustment_removes_a_pure_length_effect():
+    # Reasons depend only on length; year 2 has more short replies, so its raw share is lower.
+    # After adjusting to one length mix, both years have the same share.
+    rows = []
+    for year, n_short in ((1, 20), (2, 60)):
+        rows += [{"year": year, "text": _words(10), "reasons": i % 5 == 0} for i in range(n_short)]
+        for n in (30, 70, 150):
+            rows += [{"year": year, "text": _words(n), "reasons": i % 5 != 0} for i in range(20)]
+    out = length_adjusted_share(pd.DataFrame(rows), "reasons", ["year"]).set_index("year")
+    assert out.loc[2, "share_raw"] < out.loc[1, "share_raw"]
+    assert out.loc[1, "share_adjusted"] == pytest.approx(out.loc[2, "share_adjusted"])
+    assert (out["ci_low"] < out["share_adjusted"]).all()
+    assert (out["share_adjusted"] < out["ci_high"]).all()
+
+
+def test_length_adjustment_needs_every_bin():
+    df = pd.DataFrame({"g": ["a"] * 4, "text": [_words(10)] * 4, "reasons": [1, 0, 1, 0]})
+    assert length_adjusted_share(df, "reasons", ["g"])["share_adjusted"].isna().all()
+
+
+def test_median_length_with_interval():
+    df = pd.DataFrame({"g": ["a"] * 5, "text": [_words(n) for n in (5, 10, 15, 20, 25)]})
+    row = median_length(df, ["g"], n_boot=200).iloc[0]
+    assert row["median_words"] == 15
+    assert row["ci_low"] <= 15 <= row["ci_high"]

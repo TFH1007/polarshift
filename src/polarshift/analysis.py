@@ -7,6 +7,7 @@ Every result is a share of replies with a 95% interval. Questions:
 3. How people agree: among agreeing replies, the share of each agreement style.
 4. Election weeks: election week minus the April week of the same year.
 5. Change since 2012: each later year minus 2012.
+6. Reply length: median words, and reason-giving adjusted to a fixed length mix.
 
 A difference counts as clear only when its own 95% interval excludes 0. If it
 includes 0, that means "no clear difference at this sample size", not "no difference".
@@ -17,6 +18,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 
+import numpy as np
 import pandas as pd
 
 from polarshift.scoring import AGREE_STYLES, FLAGS
@@ -176,6 +178,81 @@ def change_since_baseline(
                         "ci_high": hi,
                     }
                 )
+    return pd.DataFrame(rows)
+
+
+# --------------------------------------------------------------------------------------------
+# Reply length
+# --------------------------------------------------------------------------------------------
+# Word-count bins for length adjustment: under 20, 20-50, 51-100, over 100 words.
+LENGTH_BINS: tuple[float, ...] = (0, 19, 50, 100, math.inf)
+LENGTH_BIN_LABELS: tuple[str, ...] = ("<20", "20-50", "51-100", ">100")
+
+
+def word_count(text: pd.Series) -> pd.Series:
+    return text.str.split().str.len()
+
+
+def median_length(
+    df: pd.DataFrame, by: Sequence[str], n_boot: int = 2000, seed: int = 0
+) -> pd.DataFrame:
+    """Median reply length in words per group, with a 95% percentile bootstrap interval."""
+    rng = np.random.default_rng(seed)
+    words = word_count(df["text"])
+    rows = []
+    for key, w in words.groupby([df[c] for c in by], sort=True):
+        key = key if isinstance(key, tuple) else (key,)
+        values = w.to_numpy()
+        boot = np.median(rng.choice(values, size=(n_boot, len(values))), axis=1)
+        rows.append(
+            {
+                **dict(zip(by, key, strict=True)),
+                "n": len(values),
+                "median_words": float(np.median(values)),
+                "ci_low": float(np.percentile(boot, 2.5)),
+                "ci_high": float(np.percentile(boot, 97.5)),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def length_adjusted_share(df: pd.DataFrame, flag: str, by: Sequence[str]) -> pd.DataFrame:
+    """Share of replies with a flag, adjusted to one fixed length mix (direct standardization).
+
+    Replies are binned by word count (LENGTH_BINS). Within each group the flag's share is
+    computed per bin, then averaged with the bin weights of the whole input (the pooled
+    length mix), so every group is compared as if its replies had the same lengths.
+    The 95% interval is Wilson's with an effective sample size,
+    n_eff = p(1 - p) / Var(p_adjusted), where Var = sum of w^2 p_b(1 - p_b) / n_b.
+    A group missing any length bin gets NaN.
+    """
+    bins = pd.cut(
+        word_count(df["text"]), list(LENGTH_BINS), labels=list(LENGTH_BIN_LABELS), right=True
+    )
+    weights = bins.value_counts(normalize=True).reindex(list(LENGTH_BIN_LABELS))
+    rows = []
+    for key, g in df.assign(_bin=bins).groupby(list(by), sort=True):
+        key = key if isinstance(key, tuple) else (key,)
+        per_bin = g.groupby("_bin", observed=False)[flag].agg(["mean", "size"])
+        p_b, n_b = per_bin["mean"], per_bin["size"]
+        if (n_b == 0).any():
+            p, lo, hi = math.nan, math.nan, math.nan
+        else:
+            p = float((weights * p_b).sum())
+            var = float((weights**2 * p_b * (1 - p_b) / n_b).sum())
+            n_eff = p * (1 - p) / var if var > 0 else float(len(g))
+            lo, hi = wilson_ci(p * n_eff, n_eff)
+        rows.append(
+            {
+                **dict(zip(by, key, strict=True)),
+                "measure": flag,
+                "n": len(g),
+                "share_raw": float(g[flag].mean()),
+                "share_adjusted": p,
+                "ci_low": lo,
+                "ci_high": hi,
+            }
+        )
     return pd.DataFrame(rows)
 
 

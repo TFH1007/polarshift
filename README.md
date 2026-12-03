@@ -4,6 +4,13 @@
 
 Finding Summary: Political Reddit didn't get more hostile; it got briefer. Long, reasoned replies roughly halved as a share of replies in r/Conservative and r/politics between 2012 and 2024, agreement shifted from reasoned to bare, and insult rates stayed flat.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/figures/fig1_length_dark.png">
+  <img src="results/figures/fig1_length.png" alt="Left: median reply length fell in all three subreddits from 2012 to 2024. Right: the raw share of replies giving reasons fell from 43% to 32%, the length-adjusted share stayed near 37%, and the insult share stayed near 21%.">
+</picture>
+
+*Left: median reply length by subreddit (95% bootstrap interval). Right: share of replies giving reasons (raw and adjusted to a fixed length mix) and share containing insults, with 95% Wilson intervals. Each year pools an April week and the election week. Labels come from a local LLM with retrieval (Qwen 2.5 7B), checked against 150 hand-labeled gold replies (stance κ = 0.44). n = 2,304 labeled replies across 24 subreddit-weeks.*
+
 ---
 
 ## How this started
@@ -171,7 +178,7 @@ Replies got much shorter:
 | r/politics | 30 → 16 words | 43% → 20% | 56% → 45% |
 | r/PoliticalDiscussion | 38 → 28 words | 53% → 40% | 67% → 72% |
 
-When people wrote at length, they gave reasons about as often as in 2012 (r/politics' drop among long replies rests on few replies and is uncertain). The decline in reasoning comes mostly from **fewer long, developed replies**. r/PoliticalDiscussion also got shorter but stayed just as reasoned, so length isn't the whole story.
+When people wrote at length, they gave reasons about as often as in 2012 (r/politics' drop among long replies rests on few replies and is uncertain). The decline in reasoning comes mostly from **fewer long, developed replies**. To check this directly, I binned replies by length (under 20, 20–50, 51–100, over 100 words), took the reason-giving rate within each bin, and reweighted every year to the same pooled length mix (direct standardization). Pooled across subreddits, the raw share giving reasons fell from 43% to 32% between 2012 and 2024; adjusted for length it went from 38% to 36%, a change well inside the intervals. So the drop is mostly length, not entirely: the adjusted line still slips slightly. r/PoliticalDiscussion also got shorter but stayed just as reasoned, so length isn't the whole story.
 
 I'm curious whether this connects to broader changes, like shorter attention spans or more people commenting from their phones. This data can't test that, though, and since long replies were just as reasoned as before, it looks more like people writing less than people reasoning worse.
 
@@ -265,6 +272,7 @@ polarshift sample data/replies.parquet --exclude data/gold/gold.parquet
 polarshift annotate data/to_annotate.parquet --out data/annotated.parquet --rag-pool data/index/pool
 polarshift score data/annotated.parquet --out data/scored.parquet
 polarshift analyze data/scored.parquet --out-dir results
+python scripts/figure_length.py                          # Figure 1 (pip install -e ".[figures]")
 ```
 
 ---
@@ -282,4 +290,4 @@ polarshift analyze data/scored.parquet --out-dir results
 
 ## A note on tools
 
-I used AI coding assistants to help build and refactor parts of the codebase. The research question, code skeleton, the scope decisions, the codebook, and all 150 hand labels are my own.
+I used AI coding assistants to help build and refactor parts of the codebase. The research question, the code skeleton, the scope decisions, the codebook, and all 150 hand labels are my own.
